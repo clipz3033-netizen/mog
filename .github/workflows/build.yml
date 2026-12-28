@@ -1,0 +1,44 @@
+name: Build web game
+on:
+  push:
+    branches: [main]
+    paths: ['*.zip']
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      V: 4.5.2
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack game
+        run: unzip -q *.zip -d game
+      - name: Get Godot
+        run: |
+          BASE=https://github.com/godotengine/godot/releases/download/$V-stable
+          wget -q $BASE/Godot_v$V-stable_linux.x86_64.zip
+          wget -q $BASE/Godot_v$V-stable_export_templates.tpz
+          unzip -q Godot_v$V-stable_linux.x86_64.zip
+          mkdir -p ~/.local/share/godot/export_templates/$V.stable
+          unzip -q -j Godot_v$V-stable_export_templates.tpz -d ~/.local/share/godot/export_templates/$V.stable
+      - name: Export
+        run: |
+          G=$PWD/Godot_v$V-stable_linux.x86_64
+          cd game
+          mkdir -p build/web
+          $G --headless --import
+          $G --headless --export-release Web build/web/index.html
+          test -f build/web/index.html
+          cp -r pwa/icons pwa/manifest.webmanifest build/web/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: game/build/web
+      - id: deploy
+        uses: actions/deploy-pages@v4
